@@ -90,21 +90,46 @@ What is covered:
 - Theme toggle persists after reload
 - Connection test UI works using fixture-mode data
 
-## Deploy as static site
+## Deploy to GitHub Pages
 
-This app is static and can be deployed to GitHub Pages, Netlify, or Vercel.
+This repository includes automated GitHub Pages deployment and a local one-command deploy.
 
-1. Build:
+### One-command local deploy
+
+After first-time setup, deploy with:
 
 ```bash
-npm run build
+npm run deploy:gh-pages
 ```
 
-2. Deploy `dist/nutrition-dashboard/browser`.
+What it does:
+- Builds production assets with GitHub Pages base href (`/foodcoach/`)
+- Publishes `dist/nutrition-dashboard/browser` to the `gh-pages` branch
 
-3. For static hosts that need SPA rewrite:
-- Rewrite all paths to `index.html` (Netlify/Vercel settings)
-- For GitHub Pages, configure fallback handling for client-side routes.
+### First-time setup (GitHub repository)
+
+1. Ensure your default branch is `main`.
+2. In GitHub: `Settings -> Pages`.
+3. For **Build and deployment**, set **Source** to **GitHub Actions**.
+4. Push to `main`.
+
+The workflow file `/Users/oliverkoeth/work/foodcoach/.github/workflows/deploy-gh-pages.yml` will:
+- Build the app on every push to `main` (and manual trigger via `workflow_dispatch`)
+- Set base href dynamically to `/${repository-name}/`
+- Add `404.html` SPA fallback for Angular routes
+- Deploy to GitHub Pages
+
+### If your repo name is not `foodcoach`
+
+Update the local deploy script in `/Users/oliverkoeth/work/foodcoach/package.json`:
+- `build:gh-pages` currently uses `--base-href /foodcoach/`
+- Replace `foodcoach` with your repository name
+
+The GitHub Actions workflow already uses the repository name dynamically, so no workflow change is required.
+
+### Other static hosts
+
+This app can also be deployed on Netlify/Vercel using `dist/nutrition-dashboard/browser` with SPA route fallback to `index.html`.
 
 ## Google Sheets access notes
 

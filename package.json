@@ -7,6 +7,8 @@
     "start": "ng serve",
     "start:e2e": "ng serve --configuration e2e",
     "build": "ng build",
+    "build:gh-pages": "ng build --configuration production --base-href /foodcoach/",
+    "deploy:gh-pages": "npm run build:gh-pages && npx angular-cli-ghpages --dir=dist/nutrition-dashboard/browser --no-silent",
     "watch": "ng build --watch --configuration development",
     "test:e2e": "playwright test"
   },
