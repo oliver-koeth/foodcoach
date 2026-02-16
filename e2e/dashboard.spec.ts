@@ -17,13 +17,13 @@ test('settings changes persist after reload', async ({ page }) => {
   await page.getByLabel('Meal Log tab').fill('Meal Log');
   await page.getByLabel('Meal Plan tab').fill('Meal Plan');
   await page.getByLabel('Carbs max scale (g)').fill('180');
-  await page.getByRole('combobox').selectOption('dark');
+  await page.getByLabel('Theme').selectOption('dark');
 
   await page.getByRole('button', { name: 'Save settings' }).click();
   await page.reload();
 
   await expect(page.getByLabel('Carbs max scale (g)')).toHaveValue('180');
-  await expect(page.getByRole('combobox')).toHaveValue('dark');
+  await expect(page.getByLabel('Theme')).toHaveValue('dark');
 });
 
 test('theme toggle persists across reloads', async ({ page }) => {

@@ -11,10 +11,14 @@ export const MEAL_TYPES = [
 export type MealType = (typeof MEAL_TYPES)[number];
 
 export type ThemeMode = 'light' | 'dark';
+export type DataAccessMode = 'direct' | 'lambda' | 'local';
 
 export interface AppSettings {
   sheetUrl: string;
   googleApiKey: string;
+  dataAccessMode: DataAccessMode;
+  lambdaBaseUrl: string;
+  localProxyBaseUrl: string;
   mealLogTab: string;
   mealPlanTab: string;
   theme: ThemeMode;
@@ -80,6 +84,7 @@ export interface DashboardData {
 export interface ConnectionTestResult {
   success: boolean;
   mode: 'public' | 'api-key' | 'fixture';
+  access: DataAccessMode | 'fixture';
   mealLogRows: number;
   mealPlanRows: number;
   mealLogPreview?: Partial<MealLogRow>;

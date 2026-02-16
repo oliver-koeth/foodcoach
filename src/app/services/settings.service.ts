@@ -45,7 +45,12 @@ export class SettingsService {
         ...DEFAULT_SETTINGS,
         ...parsed,
         carbsMaxScale: Number.isFinite(parsed.carbsMaxScale) ? Math.max(1, Number(parsed.carbsMaxScale)) : DEFAULT_SETTINGS.carbsMaxScale,
-        theme: parsed.theme === 'dark' ? 'dark' : 'light'
+        theme: parsed.theme === 'dark' ? 'dark' : 'light',
+        dataAccessMode:
+          parsed.dataAccessMode === 'lambda' || parsed.dataAccessMode === 'local' ? parsed.dataAccessMode : 'direct',
+        lambdaBaseUrl: typeof parsed.lambdaBaseUrl === 'string' ? parsed.lambdaBaseUrl : DEFAULT_SETTINGS.lambdaBaseUrl,
+        localProxyBaseUrl:
+          typeof parsed.localProxyBaseUrl === 'string' ? parsed.localProxyBaseUrl : DEFAULT_SETTINGS.localProxyBaseUrl
       };
     } catch {
       return { ...DEFAULT_SETTINGS };

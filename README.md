@@ -11,14 +11,24 @@ Read-only nutrition dashboard built with standalone Angular components, Tailwind
 - `/settings` route with localStorage-backed settings:
   - Sheet URL
   - Optional Google API key
+  - Data access mode selector:
+    - Direct Google Sheets access from browser
+    - AWS Lambda proxy via custom domain
+    - Local Python proxy server
+  - Lambda base URL
+  - Local proxy base URL
   - Meal Log tab name
   - Meal Plan tab name
   - Theme (light/dark)
   - Carbs max scale for meal carb bars
   - Connection test with row counts + parsed preview
 - Fetch strategy:
-  - Public mode first (`gviz` CSV endpoint)
-  - Fallback to Sheets API v4 when API key is present
+  - In direct mode:
+    - Public mode first (`gviz` CSV endpoint)
+    - Fallback to Sheets API v4 when API key is present
+  - In Lambda/local mode:
+    - Browser calls proxy endpoint
+    - Proxy performs Google calls server-side with same fallback behavior
 - Parsing handles:
   - Dates in `DD.MM.YYYY` and single-digit day/month variants (`15.2.2026`)
   - Number strings with comma or dot decimals
@@ -31,6 +41,11 @@ Read-only nutrition dashboard built with standalone Angular components, Tailwind
 
 - `src/app/services/settings.service.ts` localStorage persistence + theme handling
 - `src/app/services/sheets-fetch.service.ts` sheet fetch modes + parsing
+- `backend/google_sheets_proxy.py` AWS Lambda handler + local HTTP server
+- `infra/terraform/*` AWS IaC (Lambda, API Gateway, ACM, Route53)
+- `scripts/aws/deploy.sh` deploy all AWS resources
+- `scripts/aws/destroy.sh` destroy all AWS resources
+- `scripts/local/run-sheets-proxy.sh` run local proxy server
 - `src/app/services/nutrition-aggregation.service.ts` daily/per-meal aggregations
 - `src/app/components/*` reusable chart and dashboard components
 - `src/app/pages/dashboard-page.component.ts`
@@ -41,6 +56,20 @@ Read-only nutrition dashboard built with standalone Angular components, Tailwind
 
 - Node.js 20+
 - npm 10+
+- Terraform
+
+## Install Terraform
+
+```bash
+brew tap hashicorp/tap
+brew install hashicorp/tap/terraform
+```
+
+Later update via 
+
+```bash
+brew upgrade hashicorp/tap/terraform
+```
 
 ## Install and run
 
@@ -72,6 +101,24 @@ npm run build
 ```
 
 Production output: `dist/nutrition-dashboard`
+
+## Local proxy testing (Python)
+
+Start local proxy:
+
+```bash
+npm run proxy:local
+```
+
+Optional env vars:
+
+```bash
+GOOGLE_API_KEY=... SHEETS_PROXY_PORT=8000 npm run proxy:local
+```
+
+Then in app settings choose:
+- `Data access mode`: `Local Python proxy`
+- `Local proxy base URL`: `http://127.0.0.1:8000`
 
 ## E2E tests (Playwright)
 
@@ -130,6 +177,42 @@ The GitHub Actions workflow already uses the repository name dynamically, so no 
 ### Other static hosts
 
 This app can also be deployed on Netlify/Vercel using `dist/nutrition-dashboard/browser` with SPA route fallback to `index.html`.
+
+## AWS Lambda proxy deployment
+
+This project includes infrastructure and scripts to expose a Google Sheets proxy via:
+- AWS Lambda
+- API Gateway (HTTP API)
+- ACM certificate
+- Route53 alias for `meals.tcfix.me`
+
+### Prerequisites
+
+- AWS credentials configured (`aws configure` or environment credentials)
+- Existing public Route53 hosted zone for `tcfix.me`
+- `terraform` and `zip` installed
+
+### Deploy all AWS resources
+
+```bash
+AWS_REGION=eu-central-1 ROOT_DOMAIN=tcfix.me SUBDOMAIN=meals GOOGLE_API_KEY=CHANGE_ME npm run aws:deploy
+```
+
+Notes:
+- `GOOGLE_API_KEY` is optional; when set, Lambda can use it as server-side fallback.
+- Deployed endpoint is `https://meals.tcfix.me`.
+
+### Destroy all AWS resources (leave no AWS traces from this stack)
+
+```bash
+AWS_REGION=eu-central-1 ROOT_DOMAIN=tcfix.me SUBDOMAIN=meals npm run aws:destroy
+```
+
+Optional local state cleanup:
+
+```bash
+PURGE_LOCAL_STATE=true npm run aws:destroy
+```
 
 ## Google Sheets access notes
 

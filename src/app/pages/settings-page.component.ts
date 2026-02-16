@@ -24,6 +24,25 @@ import { SheetsFetchService } from '../services/sheets-fetch.service';
           <input formControlName="googleApiKey" class="w-full rounded border border-slate-300 bg-white px-2 py-1.5 text-sm dark:border-slate-700 dark:bg-slate-950" />
         </label>
 
+        <label class="block text-sm">
+          <span class="mb-1 block text-xs text-slate-600 dark:text-slate-300">Data access mode</span>
+          <select formControlName="dataAccessMode" class="w-full rounded border border-slate-300 bg-white px-2 py-1.5 text-sm dark:border-slate-700 dark:bg-slate-950">
+            <option value="direct">Direct Google Sheets (browser)</option>
+            <option value="lambda">AWS Lambda proxy (meals.tcfix.me)</option>
+            <option value="local">Local Python proxy</option>
+          </select>
+        </label>
+
+        <label *ngIf="form.controls.dataAccessMode.value === 'lambda'" class="block text-sm">
+          <span class="mb-1 block text-xs text-slate-600 dark:text-slate-300">Lambda base URL</span>
+          <input formControlName="lambdaBaseUrl" class="w-full rounded border border-slate-300 bg-white px-2 py-1.5 text-sm dark:border-slate-700 dark:bg-slate-950" />
+        </label>
+
+        <label *ngIf="form.controls.dataAccessMode.value === 'local'" class="block text-sm">
+          <span class="mb-1 block text-xs text-slate-600 dark:text-slate-300">Local proxy base URL</span>
+          <input formControlName="localProxyBaseUrl" class="w-full rounded border border-slate-300 bg-white px-2 py-1.5 text-sm dark:border-slate-700 dark:bg-slate-950" />
+        </label>
+
         <div class="grid gap-3 md:grid-cols-2">
           <label class="block text-sm">
             <span class="mb-1 block text-xs text-slate-600 dark:text-slate-300">Meal Log tab</span>
@@ -66,6 +85,7 @@ import { SheetsFetchService } from '../services/sheets-fetch.service';
         <p [class]="result.success ? 'text-emerald-600 dark:text-emerald-300' : 'text-red-600 dark:text-red-300'">
           {{ result.success ? 'Success' : 'Error' }}
         </p>
+        <p>Access: {{ result.access }}</p>
         <p>Mode: {{ result.mode }}</p>
         <p>Meal Log rows parsed: {{ result.mealLogRows }}</p>
         <p>Meal Plan rows parsed: {{ result.mealPlanRows }}</p>
@@ -89,6 +109,9 @@ export class SettingsPageComponent {
   readonly form = this.fb.nonNullable.group({
     sheetUrl: ['', Validators.required],
     googleApiKey: [''],
+    dataAccessMode: this.fb.nonNullable.control<'direct' | 'lambda' | 'local'>('direct'),
+    lambdaBaseUrl: ['https://meals.tcfix.me', Validators.required],
+    localProxyBaseUrl: ['http://127.0.0.1:8000', Validators.required],
     mealLogTab: ['Meal Log', Validators.required],
     mealPlanTab: ['Meal Plan', Validators.required],
     theme: this.fb.nonNullable.control<'light' | 'dark'>('light'),
@@ -108,6 +131,8 @@ export class SettingsPageComponent {
     const value = this.form.getRawValue();
     this.settingsService.updateSettings({
       ...value,
+      lambdaBaseUrl: value.lambdaBaseUrl.trim(),
+      localProxyBaseUrl: value.localProxyBaseUrl.trim(),
       carbsMaxScale: Math.max(1, Number(value.carbsMaxScale) || 150)
     });
   }

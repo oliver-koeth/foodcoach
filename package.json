@@ -9,6 +9,9 @@
     "build": "ng build",
     "build:gh-pages": "ng build --configuration production --base-href /foodcoach/",
     "deploy:gh-pages": "npm run build:gh-pages && npx angular-cli-ghpages --dir=dist/nutrition-dashboard/browser --no-silent",
+    "aws:deploy": "bash scripts/aws/deploy.sh",
+    "aws:destroy": "bash scripts/aws/destroy.sh",
+    "proxy:local": "bash scripts/local/run-sheets-proxy.sh",
     "watch": "ng build --watch --configuration development",
     "test:e2e": "playwright test"
   },

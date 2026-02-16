@@ -21,6 +21,12 @@ interface FetchOutput {
   mode: 'public' | 'api-key' | 'fixture';
 }
 
+interface ProxyReadResponse {
+  mode: 'public' | 'api-key';
+  mealLogRows: string[][];
+  mealPlanRows: string[][];
+}
+
 @Injectable({ providedIn: 'root' })
 export class SheetsFetchService {
   async fetchNutritionData(settings: AppSettings): Promise<FetchOutput> {
@@ -29,6 +35,35 @@ export class SheetsFetchService {
       return { ...fixtures, mode: 'fixture' };
     }
 
+    if (settings.dataAccessMode === 'direct') {
+      return this.fetchNutritionDataDirect(settings);
+    }
+
+    return this.fetchNutritionDataViaProxy(settings);
+  }
+
+  async testConnection(settings: AppSettings): Promise<ConnectionTestResult> {
+    if (environment.fixtureMode) {
+      const fixtures = buildFixtureRows();
+      return {
+        success: true,
+        mode: 'fixture',
+        access: 'fixture',
+        mealLogRows: fixtures.mealLog.length,
+        mealPlanRows: fixtures.mealPlan.length,
+        mealLogPreview: fixtures.mealLog[0],
+        mealPlanPreview: fixtures.mealPlan[0]
+      };
+    }
+
+    if (settings.dataAccessMode === 'direct') {
+      return this.testConnectionDirect(settings);
+    }
+
+    return this.testConnectionViaProxy(settings);
+  }
+
+  private async fetchNutritionDataDirect(settings: AppSettings): Promise<FetchOutput> {
     const sheetId = parseSheetId(settings.sheetUrl);
     if (!sheetId) {
       throw new Error('Invalid Google Sheet URL. Please update it in Settings.');
@@ -43,7 +78,7 @@ export class SheetsFetchService {
       return {
         mealLog: this.parseMealLogRows(mealLogRows),
         mealPlan: this.parseMealPlanRows(mealPlanRows),
-        mode: 'public'
+        mode: 'public',
       };
     } catch (publicError) {
       if (!settings.googleApiKey.trim()) {
@@ -61,7 +96,7 @@ export class SheetsFetchService {
         return {
           mealLog: this.parseMealLogRows(mealLogRows),
           mealPlan: this.parseMealPlanRows(mealPlanRows),
-          mode: 'api-key'
+          mode: 'api-key',
         };
       } catch (apiError) {
         throw new Error(
@@ -71,24 +106,22 @@ export class SheetsFetchService {
     }
   }
 
-  async testConnection(settings: AppSettings): Promise<ConnectionTestResult> {
-    if (environment.fixtureMode) {
-      const fixtures = buildFixtureRows();
-      return {
-        success: true,
-        mode: 'fixture',
-        mealLogRows: fixtures.mealLog.length,
-        mealPlanRows: fixtures.mealPlan.length,
-        mealLogPreview: fixtures.mealLog[0],
-        mealPlanPreview: fixtures.mealPlan[0]
-      };
-    }
+  private async fetchNutritionDataViaProxy(settings: AppSettings): Promise<FetchOutput> {
+    const response = await this.fetchProxyRead(settings, false);
+    return {
+      mealLog: this.parseMealLogRows(response.mealLogRows),
+      mealPlan: this.parseMealPlanRows(response.mealPlanRows),
+      mode: response.mode
+    };
+  }
 
+  private async testConnectionDirect(settings: AppSettings): Promise<ConnectionTestResult> {
     const sheetId = parseSheetId(settings.sheetUrl);
     if (!sheetId) {
       return {
         success: false,
         mode: settings.googleApiKey.trim() ? 'api-key' : 'public',
+        access: 'direct',
         mealLogRows: 0,
         mealPlanRows: 0,
         error: 'Invalid Google Sheet URL. Please update it in Settings.'
@@ -107,6 +140,7 @@ export class SheetsFetchService {
       return {
         success: true,
         mode: 'public',
+        access: 'direct',
         mealLogRows: parsedMealLog.length,
         mealPlanRows: parsedMealPlan.length,
         mealLogPreview: parsedMealLog[0],
@@ -117,6 +151,7 @@ export class SheetsFetchService {
         return {
           success: false,
           mode: 'public',
+          access: 'direct',
           mealLogRows: 0,
           mealPlanRows: 0,
           error: `Public mode failed. Add a Google API key in Settings. ${this.errorText(publicError)}`
@@ -135,6 +170,7 @@ export class SheetsFetchService {
         return {
           success: true,
           mode: 'api-key',
+          access: 'direct',
           mealLogRows: parsedMealLog.length,
           mealPlanRows: parsedMealPlan.length,
           mealLogPreview: parsedMealLog[0],
@@ -144,12 +180,79 @@ export class SheetsFetchService {
         return {
           success: false,
           mode: 'api-key',
+          access: 'direct',
           mealLogRows: 0,
           mealPlanRows: 0,
           error: `Public error: ${this.errorText(publicError)} API error: ${this.errorText(apiError)}`
         };
       }
     }
+  }
+
+  private async testConnectionViaProxy(settings: AppSettings): Promise<ConnectionTestResult> {
+    try {
+      const response = await this.fetchProxyRead(settings, true);
+      const parsedMealLog = this.parseMealLogRows(response.mealLogRows);
+      const parsedMealPlan = this.parseMealPlanRows(response.mealPlanRows);
+      return {
+        success: true,
+        mode: response.mode,
+        access: settings.dataAccessMode,
+        mealLogRows: parsedMealLog.length,
+        mealPlanRows: parsedMealPlan.length,
+        mealLogPreview: parsedMealLog[0],
+        mealPlanPreview: parsedMealPlan[0]
+      };
+    } catch (error) {
+      return {
+        success: false,
+        mode: settings.googleApiKey.trim() ? 'api-key' : 'public',
+        access: settings.dataAccessMode,
+        mealLogRows: 0,
+        mealPlanRows: 0,
+        error: this.errorText(error)
+      };
+    }
+  }
+
+  private async fetchProxyRead(settings: AppSettings, testMode: boolean): Promise<ProxyReadResponse> {
+    const baseUrl = this.resolveProxyBaseUrl(settings);
+    const endpoint = new URL('/v1/sheets/read', baseUrl);
+    const response = await fetch(endpoint.toString(), {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        sheetUrl: settings.sheetUrl,
+        mealLogTab: settings.mealLogTab,
+        mealPlanTab: settings.mealPlanTab,
+        googleApiKey: settings.googleApiKey,
+        testMode
+      })
+    });
+
+    const payload = (await response.json()) as
+      | ProxyReadResponse
+      | { error?: string; details?: string };
+
+    if (!response.ok) {
+      const errorPayload = payload as { error?: string; details?: string };
+      throw new Error(errorPayload.error || errorPayload.details || `Proxy request failed with status ${response.status}`);
+    }
+
+    return payload as ProxyReadResponse;
+  }
+
+  private resolveProxyBaseUrl(settings: AppSettings): string {
+    const candidate = settings.dataAccessMode === 'lambda' ? settings.lambdaBaseUrl : settings.localProxyBaseUrl;
+    const normalized = candidate.trim().replace(/\/+$/, '');
+    if (!normalized) {
+      throw new Error(
+        settings.dataAccessMode === 'lambda'
+          ? 'Lambda endpoint URL is empty in Settings.'
+          : 'Local proxy URL is empty in Settings.'
+      );
+    }
+    return `${normalized}/`;
   }
 
   private async fetchTabPublic(sheetId: string, tabName: string, limitRows?: number): Promise<string[][]> {
