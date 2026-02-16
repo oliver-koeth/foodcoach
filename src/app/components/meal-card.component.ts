@@ -22,7 +22,7 @@ import { HorizontalSingleBarComponent } from './horizontal-single-bar.component'
         [consumed]="meal.caloriesConsumed"
         [goal]="meal.caloriesGoal"
         unit="kcal"
-        [colorByOverrun]="true"
+        colorMode="overrun"
       />
 
       <app-horizontal-single-bar

@@ -22,6 +22,7 @@ import { HorizontalBarComparisonComponent } from './horizontal-bar-comparison.co
         [consumed]="data.proteinConsumed"
         [goal]="data.proteinGoal"
         unit="g"
+        colorMode="target-band"
       />
 
       <app-horizontal-bar-comparison
@@ -29,6 +30,7 @@ import { HorizontalBarComparisonComponent } from './horizontal-bar-comparison.co
         [consumed]="data.fiberConsumed"
         [goal]="data.fiberGoal"
         unit="g"
+        colorMode="target-band"
       />
     </section>
   `

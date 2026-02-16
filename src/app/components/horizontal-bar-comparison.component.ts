@@ -9,7 +9,7 @@ import { Component, Input } from '@angular/core';
     <div class="space-y-2" [attr.aria-label]="ariaLabel">
       <div class="flex items-center justify-between text-xs text-slate-600 dark:text-slate-300">
         <span>{{ title }}</span>
-        <span *ngIf="overflowPercent > 0" class="font-semibold text-amber-600 dark:text-amber-400">+{{ overflowPercent }}%</span>
+        <span *ngIf="showOverflow" class="font-semibold text-amber-600 dark:text-amber-400">+{{ overflowPercent }}%</span>
       </div>
       <div class="h-3 w-full overflow-hidden rounded bg-slate-200 dark:bg-slate-800">
         <div
@@ -32,7 +32,9 @@ export class HorizontalBarComparisonComponent {
   @Input({ required: true }) consumed = 0;
   @Input({ required: true }) goal = 0;
   @Input({ required: true }) unit: 'kcal' | 'g' = 'g';
-  @Input() colorByOverrun = false;
+  @Input() colorMode: 'default' | 'overrun' | 'target-band' = 'default';
+  @Input() lowThresholdPercent = 75;
+  @Input() mediumThresholdPercent = 95;
 
   get ratio(): number {
     if (this.goal <= 0) {
@@ -53,18 +55,43 @@ export class HorizontalBarComparisonComponent {
   }
 
   get barClass(): string {
-    if (!this.colorByOverrun || this.goal <= 0) {
+    if (this.goal <= 0) {
       return 'bg-emerald-500';
     }
 
-    const overrunPercent = ((this.consumed - this.goal) / this.goal) * 100;
-    if (overrunPercent > 20) {
-      return 'bg-red-500';
+    if (this.colorMode === 'overrun') {
+      const overrunPercent = ((this.consumed - this.goal) / this.goal) * 100;
+      if (overrunPercent > 20) {
+        return 'bg-red-500';
+      }
+      if (overrunPercent >= 5) {
+        return 'bg-amber-500';
+      }
+      return 'bg-emerald-500';
     }
-    if (overrunPercent >= 5) {
-      return 'bg-amber-500';
+
+    if (this.colorMode === 'target-band') {
+      const progressPercent = (this.consumed / this.goal) * 100;
+      if (progressPercent < this.lowThresholdPercent) {
+        return 'bg-red-500';
+      }
+      if (progressPercent < this.mediumThresholdPercent) {
+        return 'bg-amber-500';
+      }
+      return 'bg-emerald-500';
     }
+
     return 'bg-emerald-500';
+  }
+
+  get showOverflow(): boolean {
+    if (this.colorMode !== 'overrun') {
+      return false;
+    }
+    if (this.goal <= 0 || this.consumed <= this.goal) {
+      return false;
+    }
+    return true;
   }
 
   get ariaLabel(): string {
